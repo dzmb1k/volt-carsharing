@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111114">
+  <title>Volt — каршеринг в Москве</title>
+  <link rel="icon" href="/assets/volt.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/app.js"></script>
+</head>
+<body id="top">
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#top"><img src="/assets/volt.svg" alt="" width="36" height="36">Volt</a>
+      <nav aria-label="Разделы"><a href="#catalog">Автопарк</a><a href="#map">Карта</a><a href="#trips">Мои поездки</a></nav>
+      <button id="account" class="secondary account" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.3"/><path d="M5 20v-1.6a5.4 5.4 0 0 1 5.4-5.4h3.2a5.4 5.4 0 0 1 5.4 5.4V20"/></svg>
+        <span id="account-label">Войти</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" aria-labelledby="hero-title">
+      <img class="hero-image" src="/assets/hero.webp" alt="" width="1440" height="960" fetchpriority="high">
+      <div class="hero-content">
+        <p class="location">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+          Москва
+        </p>
+        <h1 id="hero-title">Город<br><em>в движении.</em></h1>
+        <p class="hero-description">Выберите машину в Москве.<br>Бронь действует 15 минут.</p>
+        <a class="primary" href="#catalog">Выбрать автомобиль
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <div id="notice" role="status" hidden></div>
+
+    <section id="catalog" aria-labelledby="catalog-title">
+      <div class="heading">
+        <div><h2 id="catalog-title">Автопарк</h2><p id="count" aria-live="polite"></p></div>
+        <div class="catalog-controls">
+          <div class="segments" role="group" aria-label="Класс автомобиля">
+            <button type="button" data-category="" aria-pressed="true">Все</button>
+            <button type="button" data-category="Эконом" aria-pressed="false">Эконом</button>
+            <button type="button" data-category="Комфорт" aria-pressed="false">Комфорт</button>
+            <button type="button" data-category="Люкс" aria-pressed="false">Люкс</button>
+          </div>
+          <label class="filter"><input type="checkbox" id="available"><span>Только свободные</span></label>
+        </div>
+      </div>
+      <div id="vehicles" class="grid" aria-live="polite"></div>
+    </section>
+
+    <section id="map" aria-labelledby="fleet-map-title">
+      <div class="heading">
+        <div><h2 id="fleet-map-title">Карта автомобилей</h2><p id="fleet-map-count" aria-live="polite"></p></div>
+        <div class="fleet-map-controls">
+          <div class="map-legend" aria-label="Условные обозначения">
+            <span class="legend-free"><span aria-hidden="true">✓</span> Свободен</span>
+            <span class="legend-busy"><span aria-hidden="true">–</span> Занят</span>
+          </div>
+          <button id="fleet-map-reset" class="secondary" type="button" disabled>Показать все</button>
+        </div>
+      </div>
+      <div class="map-frame fleet-map-frame">
+        <div id="fleet-map" aria-label="Интерактивная карта автопарка Volt"></div>
+        <p id="fleet-map-status" class="map-status" role="status" hidden></p>
+      </div>
+    </section>
+
+    <section id="trips" aria-labelledby="trips-title">
+      <div class="heading"><div><h2 id="trips-title">Мои поездки</h2><p>Бронирования, текущая аренда и история</p></div></div>
+      <div id="rentals"></div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <a class="brand" href="#top"><img src="/assets/volt.svg" alt="" width="30" height="30">Volt</a>
+    <p>Учебный прототип. Оплата и доступ к автомобилю имитируются.</p>
+  </footer>
+
+  <dialog id="auth" aria-labelledby="dialog-title">
+    <div class="dialog-top">
+      <img src="/assets/volt.svg" alt="" width="40" height="40">
+      <button class="secondary close" id="close" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <h2 id="dialog-title">Вход</h2>
+    <form id="auth-form">
+      <label id="name-row" hidden>Имя<input name="name" autocomplete="name" minlength="2" maxlength="80"></label>
+      <label>Электронная почта<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
+      <label>Пароль<input type="password" name="password" autocomplete="current-password" required minlength="8" maxlength="128"></label>
+      <p class="error" id="auth-error" role="alert"></p>
+      <button class="primary" id="auth-submit">Войти</button>
+      <button class="link" id="mode" type="button">Создать аккаунт</button>
+    </form>
+  </dialog>
+
+  <dialog id="vehicle-dialog" aria-labelledby="vehicle-title">
+    <header class="vehicle-dialog-heading">
+      <div>
+        <p id="vehicle-meta"></p>
+        <h2 id="vehicle-title"></h2>
+      </div>
+      <button class="secondary close" id="vehicle-close" type="button" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+    <div class="vehicle-dialog-grid">
+      <section class="vehicle-overview" aria-labelledby="specs-title">
+        <div class="vehicle-showcase">
+          <img id="vehicle-photo" alt="" width="680" height="330">
+          <p class="price"><strong id="vehicle-rate"></strong><span> / мин</span></p>
+        </div>
+        <h3 id="specs-title">Характеристики</h3>
+        <dl id="vehicle-specs"></dl>
+        <p id="vehicle-specs-empty" hidden>Характеристики пока не добавлены.</p>
+      </section>
+      <section class="vehicle-map-section" aria-labelledby="map-title">
+        <h3 id="map-title" tabindex="-1">Местоположение</h3>
+        <p id="vehicle-location"></p>
+        <div class="map-frame">
+          <div id="vehicle-map" aria-label="Карта стоянки автомобиля"></div>
+          <p id="map-status" class="map-status" role="status" hidden></p>
+        </div>
+        <div class="map-caption">
+          <p id="map-coordinates"></p>
+          <a id="map-link" target="_blank" rel="noopener noreferrer">Открыть в OpenStreetMap ↗</a>
+        </div>
+      </section>
+    </div>
+    <footer class="vehicle-dialog-footer">
+      <p>Характеристики и стоянка указаны для демо-парка.</p>
+      <button id="vehicle-reserve" class="primary" type="button">Забронировать</button>
+    </footer>
+  </dialog>
+
+  <template id="completed-trip-template">
+    <article class="trip-receipt">
+      <div class="receipt-car">
+        <div class="receipt-photo"><img alt="" width="180" height="90" loading="lazy"></div>
+        <div>
+          <p class="receipt-status"><span aria-hidden="true">✓</span> Завершено</p>
+          <h3 data-receipt="model"></h3>
+          <time data-receipt="date"></time>
+        </div>
+      </div>
+      <dl class="receipt-metrics">
+        <div><dt>Оплачено</dt><dd data-receipt="minutes"></dd></div>
+        <div><dt>Тариф</dt><dd data-receipt="rate"></dd></div>
+      </dl>
+      <div class="receipt-total">
+        <span>Итого за поездку</span>
+        <strong data-receipt="cost"></strong>
+      </div>
+    </article>
+  </template>
+
+  <template id="live-rental-template">
+    <article class="live-rental">
+      <div class="live-rental-head">
+        <div>
+          <p class="trip-status" data-live-status></p>
+          <h3 data-live-model></h3>
+          <p class="trip-context" data-live-context></p>
+        </div>
+        <img class="live-rental-photo" alt="" width="210" height="100">
+      </div>
+      <div class="live-metrics">
+        <div class="live-metric">
+          <p data-live-clock-label></p>
+          <strong class="live-clock" role="timer" aria-live="off" data-live-clock></strong>
+        </div>
+        <div class="live-metric">
+          <p>Тариф</p>
+          <strong data-live-rate></strong><span> / мин</span>
+        </div>
+        <div class="live-metric live-estimate" data-live-estimate hidden>
+          <p>Расчётная стоимость</p>
+          <strong aria-live="off" data-live-cost></strong>
+          <span data-live-minutes></span>
+        </div>
+      </div>
+      <progress data-live-progress max="900" aria-label="Сколько времени осталось на начало поездки" hidden></progress>
+      <div class="actions"></div>
+    </article>
+  </template>
+
+  <template id="vehicle-template">
+    <article class="card">
+      <div class="vehicle-visual">
+        <div class="card-top"><span class="category" data-field="category"></span><span class="availability" data-field="availability"></span></div>
+        <img class="vehicle-image" alt="" width="640" height="320">
+      </div>
+      <div class="card-content">
+        <h3 data-field="model"></h3>
+        <p class="plate" data-field="plate"></p>
+        <dl class="specs">
+          <div><dt class="sr-only">Стоянка</dt><dd><button class="map-trigger" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.2"/></svg>
+            <span data-field="location"></span>
+          </button></dd></div>
+          <div><dt><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h10m-9 0V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v15M5 11h8m0 2h2a2 2 0 0 1 2 2v1a1.5 1.5 0 0 0 3 0V9l-3-3m2 2v3h1"/></svg><span class="sr-only">Топливо</span></dt><dd data-field="fuel"></dd></div>
+        </dl>
+        <div class="card-bottom"><p class="price"><strong data-field="rate"></strong><span> / мин</span></p>
+          <button class="card-action" type="button"><span class="action-label">Забронировать</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
+          </button>
+        </div>
+        <button class="details-trigger" type="button">Подробнее
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12m-5-5 5 5-5 5"/></svg>
+        </button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>

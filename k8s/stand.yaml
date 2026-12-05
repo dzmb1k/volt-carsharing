@@ -1,0 +1,136 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongo
+spec:
+  clusterIP: None
+  selector: {app: mongo}
+  ports:
+    - {port: 27017}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongo
+spec:
+  serviceName: mongo
+  replicas: 1
+  selector:
+    matchLabels: {app: mongo}
+  template:
+    metadata:
+      labels: {app: mongo}
+    spec:
+      containers:
+        - name: mongo
+          image: mongo:8.0
+          ports: [{containerPort: 27017}]
+          readinessProbe:
+            exec:
+              command: [mongosh, --quiet, --eval, 'db.adminCommand({ping:1}).ok']
+          volumeMounts:
+            - {name: data, mountPath: /data/db}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: identity}
+spec:
+  selector: {app: identity}
+  ports: [{port: 3101}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: identity}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: identity}
+  template:
+    metadata:
+      labels: {app: identity}
+    spec:
+      containers:
+        - name: identity
+          image: gorod-drive:course
+          imagePullPolicy: IfNotPresent
+          args: [identity]
+          ports: [{containerPort: 3101}]
+          envFrom: [{secretRef: {name: internal-key}}]
+          env: [{name: MONGO_URL, value: 'mongodb://mongo:27017'}]
+          livenessProbe:
+            httpGet: {path: /health/live, port: 3101}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 3101}
+            timeoutSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata: {name: rental}
+spec:
+  selector: {app: rental}
+  ports: [{port: 3102}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: rental}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: rental}
+  template:
+    metadata:
+      labels: {app: rental}
+    spec:
+      containers:
+        - name: rental
+          image: gorod-drive:course
+          imagePullPolicy: IfNotPresent
+          args: [rental]
+          ports: [{containerPort: 3102}]
+          envFrom: [{secretRef: {name: internal-key}}]
+          env: [{name: MONGO_URL, value: 'mongodb://mongo:27017'}]
+          livenessProbe:
+            httpGet: {path: /health/live, port: 3102}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 3102}
+            timeoutSeconds: 4
+---
+apiVersion: v1
+kind: Service
+metadata: {name: gateway}
+spec:
+  selector: {app: gateway}
+  ports: [{port: 8080}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: gateway}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: gateway}
+  template:
+    metadata:
+      labels: {app: gateway}
+    spec:
+      containers:
+        - name: gateway
+          image: gorod-drive:course
+          imagePullPolicy: IfNotPresent
+          args: [gateway]
+          ports: [{containerPort: 8080}]
+          envFrom: [{secretRef: {name: internal-key}}]
+          env:
+            - {name: IDENTITY_URL, value: 'http://identity:3101'}
+            - {name: RENTAL_URL, value: 'http://rental:3102'}
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8080}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            timeoutSeconds: 4

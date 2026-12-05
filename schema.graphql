@@ -1,0 +1,32 @@
+enum RentalStatus { RESERVED ACTIVE CANCELLED EXPIRED COMPLETED }
+type User { id: ID!, name: String!, email: String! }
+type Session { user: User!, token: String! }
+type VehiclePosition { latitude: Float!, longitude: Float! }
+type VehicleSpecs {
+  body: String!, engine: String!, horsepower: Int!, transmission: String!, drive: String!, seats: Int!
+}
+type Vehicle {
+  id: ID!, model: String!, category: String!, plate: String!,
+  location: String!, fuel: Int!, rate: Int!, available: Boolean!,
+  specs: VehicleSpecs, position: VehiclePosition
+}
+type Rental {
+  id: ID!, vehicleId: ID!, model: String!, status: RentalStatus!,
+  rate: Int!, expiresAt: String!, startedAt: String, endedAt: String,
+  minutes: Int, cost: Int
+}
+type Query {
+  serverTime: String!
+  vehicles(availableOnly: Boolean = false): [Vehicle!]!
+  me: User!
+  rentals: [Rental!]!
+}
+type Mutation {
+  register(name: String!, email: String!, password: String!): Session!
+  login(email: String!, password: String!): Session!
+  logout: Boolean!
+  reserve(vehicleId: ID!): Rental!
+  startRental(id: ID!): Rental!
+  cancelRental(id: ID!): Rental!
+  finishRental(id: ID!): Rental!
+}

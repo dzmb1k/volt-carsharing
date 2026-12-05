@@ -1,0 +1,49 @@
+x-app: &app
+  image: gorod-drive:course
+  restart: unless-stopped
+  environment: &env
+    INTERNAL_KEY: "${INTERNAL_KEY:-course-local-demo-key-change-before-sharing}"
+    MONGO_URL: mongodb://mongo:27017
+  depends_on:
+    mongo:
+      condition: service_healthy
+
+services:
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand({ping:1}).ok"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  identity:
+    <<: *app
+    command: ["identity"]
+  rental:
+    <<: *app
+    command: ["rental"]
+  gateway:
+    <<: *app
+    build: .
+    command: ["gateway"]
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      <<: *env
+      IDENTITY_URL: http://identity:3101
+      RENTAL_URL: http://rental:3102
+    depends_on:
+      - identity
+      - rental
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 4s
+      timeout: 4s
+      retries: 25
+
+volumes:
+  mongo-data:
